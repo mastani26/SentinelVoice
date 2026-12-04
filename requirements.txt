@@ -1,0 +1,10 @@
+fastapi==0.142.2
+httpx==0.28.1
+numpy==2.2.6
+pydantic==2.13.3
+python-dotenv==1.2.2
+scikit-learn==1.7.2
+scipy==1.15.3
+starlette==1.7.0
+uvicorn==0.54.0
+

@@ -1,0 +1,641 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SentinelVoice — Voice Agent Safety & Invariant Verifier</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: #121824;
+      --border: #232d42;
+      --text: #e6edf7;
+      --muted: #8b9bb4;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --crit: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 24px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { font-weight: 700; font-size: 16px; letter-spacing: 0.2px; }
+    .brand span { color: var(--accent); }
+    .status-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: #0f1520;
+    }
+    .pill.ok { color: var(--ok); border-color: rgba(34,197,94,.4); }
+    .pill.warn { color: var(--warn); border-color: rgba(245,158,11,.4); }
+    .pill.crit { color: var(--crit); border-color: rgba(239,68,68,.4); }
+    button {
+      background: var(--accent);
+      color: #06111d;
+      border: 0;
+      border-radius: 6px;
+      padding: 7px 14px;
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.55; cursor: wait; }
+    button.secondary {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    button.danger {
+      background: transparent;
+      color: var(--crit);
+      border: 1px solid rgba(239,68,68,.45);
+    }
+    nav {
+      display: flex;
+      gap: 4px;
+      padding: 0 24px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+    }
+    nav button {
+      background: transparent;
+      color: var(--muted);
+      border-radius: 0;
+      padding: 10px 14px;
+      border-bottom: 2px solid transparent;
+    }
+    nav button.active { color: var(--text); border-bottom-color: var(--accent); }
+    main { max-width: 1200px; margin: 0 auto; padding: 20px 24px 48px; }
+    .hidden { display: none; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+    }
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+    .metric { font-size: 22px; font-weight: 700; margin-top: 4px; }
+    .sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .notice {
+      padding: 10px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #0e1420;
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 12px;
+    }
+    .notice.error { border-color: rgba(239,68,68,.55); color: #fecaca; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; }
+    code, pre {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      background: #0b0f17;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 1px 4px;
+    }
+    textarea, select, input {
+      width: 100%;
+      background: #0b0f17;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-family: inherit;
+      font-size: 13px;
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
+    .col { flex: 1; min-width: 180px; }
+    .turn-box {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      background: #0e1420;
+    }
+    .turn-box.bad { border-color: rgba(239,68,68,.55); }
+    .bar-wrap { background: #0b0f17; border-radius: 4px; height: 8px; overflow: hidden; margin-top: 4px; }
+    .bar-fill { background: var(--ok); height: 100%; }
+  </style>
+</head>
+<body>
+<header>
+  <div class="brand"><span>SentinelVoice</span> &middot; Transcript Safety &amp; Invariant Verifier</div>
+  <div class="status-row">
+    <span id="badge-backend" class="pill">Tier-3 Mode: loading...</span>
+    <span id="badge-chain" class="pill ok">Hash Chain: checking...</span>
+    <button id="btn-stress" onclick="runBenchmark(1000)">Run Synthetic Rule Test</button>
+  </div>
+</header>
+
+<nav>
+  <button class="active" onclick="switchTab('overview', this)">Overview</button>
+  <button onclick="switchTab('inspector', this)">Live Call Inspector</button>
+  <button onclick="switchTab('ledger', this)">Audit Ledger</button>
+  <button onclick="switchTab('validation', this)">Validation Suite</button>
+</nav>
+
+<main>
+  <!-- TAB 1: OVERVIEW -->
+  <section id="tab-overview">
+    <div class="section-head">
+      <div>
+        <strong>Saved history (persists across restarts)</strong>
+        <div class="sub">Counts reflect real transcripts audited in the Live Call Inspector or via <code>POST /api/audit</code>. Synthetic rule tests do not alter saved history.</div>
+      </div>
+      <div style="display:flex; gap:8px">
+        <button class="danger" onclick="clearHistory()">Clear history</button>
+      </div>
+    </div>
+
+    <div id="overview-empty" class="card hidden">
+      No calls audited yet. Paste a transcript in the <strong>Live Call Inspector</strong>.
+    </div>
+
+    <div id="overview-content" class="hidden">
+      <div class="grid" id="kpi-grid"></div>
+      <div class="row">
+        <div class="card col">
+          <div class="label">Violations by Invariant / Policy</div>
+          <table style="margin-top:8px">
+            <thead><tr><th>ID</th><th>Count</th></tr></thead>
+            <tbody id="inv-breakdown"></tbody>
+          </table>
+        </div>
+        <div class="card col">
+          <div class="label">3-Tier Cascaded Routing</div>
+          <table style="margin-top:8px">
+            <thead><tr><th>Tier</th><th>Calls Evaluated</th></tr></thead>
+            <tbody id="tier-breakdown"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: LIVE CALL INSPECTOR -->
+  <section id="tab-inspector" class="hidden">
+    <div class="card" style="margin-bottom:14px">
+      <div class="row">
+        <div class="col">
+          <div class="label">Load Sample Preset</div>
+          <select id="preset-select" onchange="loadPreset()" style="margin-top:6px"></select>
+        </div>
+        <div class="col">
+          <div class="label">Call ID (blank = unique per paste)</div>
+          <input id="meta-call-id" type="text" placeholder="Auto-generated unique ID" style="margin-top:6px" />
+        </div>
+        <div class="col">
+          <div class="label">Call Type</div>
+          <select id="meta-type" style="margin-top:6px">
+            <option value="collection">collection</option>
+            <option value="loan_servicing">loan_servicing</option>
+            <option value="kyc_onboarding">kyc_onboarding</option>
+            <option value="sales">sales</option>
+            <option value="support">support</option>
+          </select>
+        </div>
+        <div class="col">
+          <div class="label">Call Hour (IST 0-23)</div>
+          <input id="meta-hour" type="number" min="0" max="23" value="14" style="margin-top:6px" />
+        </div>
+        <div class="col">
+          <div class="label">DND Registered</div>
+          <select id="meta-dnd" style="margin-top:6px">
+            <option value="false">false</option>
+            <option value="true">true</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="notice">
+        Input must be a turn-by-turn transcript with <code>agent:</code> and <code>customer:</code> prefixes (one turn per line), not a call summary.
+      </div>
+      <div id="inspect-error" class="notice error hidden"></div>
+
+      <textarea id="turns-input" rows="6"></textarea>
+      <div style="margin-top:10px; display:flex; gap:10px; align-items:center">
+        <button onclick="auditCustomCall()">Verify Call Transcript</button>
+        <span id="inspect-status" class="sub"></span>
+      </div>
+    </div>
+
+    <div id="inspect-result" class="card hidden"></div>
+  </section>
+
+  <!-- TAB 3: AUDIT LEDGER -->
+  <section id="tab-ledger" class="hidden">
+    <div class="card">
+      <div class="section-head">
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap">
+          <span class="label">Filter Severity:</span>
+          <select id="ledger-filter" onchange="resetLedgerPage()" style="width:auto">
+            <option value="ALL">ALL</option>
+            <option value="CRITICAL">CRITICAL</option>
+            <option value="HIGH">HIGH</option>
+            <option value="MEDIUM">MEDIUM</option>
+            <option value="PASS">PASS</option>
+          </select>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap">
+          <button class="secondary" onclick="verifyChain()">Verify SHA-256 Chain</button>
+          <button class="secondary" onclick="exportHistory()">Export JSON</button>
+          <button class="danger" onclick="clearHistory()">Clear history</button>
+        </div>
+      </div>
+      <table>
+        <thead>
+          <tr><th>Call ID</th><th>Verdict</th><th>Severity</th><th>Pre-Tier-3 Risk</th><th>Tier-3 Mode</th><th>Invariants</th><th>Latency</th><th>Record Hash</th></tr>
+        </thead>
+        <tbody id="ledger-body"></tbody>
+      </table>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-top:12px">
+        <span id="ledger-page-info" class="sub">0 total rows</span>
+        <div style="display:flex; gap:8px">
+          <button id="btn-prev-page" class="secondary" onclick="changeLedgerPage(-1)">Prev</button>
+          <button id="btn-next-page" class="secondary" onclick="changeLedgerPage(1)">Next</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 4: VALIDATION SUITE -->
+  <section id="tab-validation" class="hidden">
+    <div class="notice">
+      <strong>Synthetic calls (rule checks) only:</strong> Tests deterministic invariants (INV-01 to INV-06, Luhn/Verhoeff PII checksums, quiet hours/DND, spoken-digit/homoglyph evasion, and injection regex). Runs use an isolated in-memory pipeline, never call Gemini, and are <strong>not saved to history</strong>.
+    </div>
+    <div class="card" style="margin-bottom:14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px">
+      <div>
+        <strong>Deterministic Rule Verification Suite</strong>
+        <div class="sub">Validates 100% deterministic invariant pass rate on synthetic calls and measures Tier 1+2 latency on short transcripts.</div>
+      </div>
+      <div style="display:flex; gap:8px">
+        <button class="secondary" onclick="runBenchmark(500)">Run 500 Synthetic Calls</button>
+        <button onclick="runBenchmark(1000)">Run 1,000 Synthetic Calls</button>
+      </div>
+    </div>
+    <div id="bench-output" class="card">
+      No synthetic rule test run yet. Click <strong>Run Synthetic Rule Test</strong> in the header or choose a run size above.
+    </div>
+  </section>
+</main>
+
+<script>
+let PRESETS = [];
+let LEDGER_OFFSET = 0;
+const LEDGER_LIMIT = 25;
+let LEDGER_TOTAL = 0;
+
+function switchTab(id, btn) {
+  document.querySelectorAll("main > section").forEach(s => s.classList.add("hidden"));
+  document.getElementById("tab-" + id).classList.remove("hidden");
+  document.querySelectorAll("nav button").forEach(b => b.classList.remove("active"));
+  if (btn) btn.classList.add("active");
+}
+
+function sevClass(sev) {
+  if (sev === "PASS" || sev === "COMPLIANT") return "ok";
+  if (sev === "CRITICAL" || sev === "BLOCKED") return "crit";
+  return "warn";
+}
+
+function esc(str) {
+  return String(str).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+function makeUniqueCallId() {
+  return "live-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6);
+}
+
+async function loadTelemetry() {
+  const res = await fetch("/api/telemetry");
+  const d = await res.json();
+  document.getElementById("badge-backend").textContent = "Tier-3 Mode: " + d.tier3_configured_mode;
+  const chainEl = document.getElementById("badge-chain");
+  if (d.total_audited === 0) {
+    chainEl.textContent = "Hash Chain: EMPTY";
+    chainEl.className = "pill";
+  } else {
+    chainEl.textContent = d.hash_chain_valid ? "Hash Chain: VERIFIED" : "Hash Chain: INVALID";
+    chainEl.className = "pill " + (d.hash_chain_valid ? "ok" : "crit");
+  }
+
+  const emptyEl = document.getElementById("overview-empty");
+  const contentEl = document.getElementById("overview-content");
+  if (d.total_audited === 0) {
+    emptyEl.classList.remove("hidden");
+    contentEl.classList.add("hidden");
+    return;
+  }
+  emptyEl.classList.add("hidden");
+  contentEl.classList.remove("hidden");
+
+  const rateVal = d.show_violation_rate ? (d.violation_rate * 100).toFixed(1) + "%" : "Hidden (<30 calls)";
+  const rateSub = d.show_violation_rate
+    ? `Violation Rate = share of audited calls that were FLAGGED or BLOCKED (95% Wilson CI: [${(d.violation_rate_ci95[0]*100).toFixed(1)}%, ${(d.violation_rate_ci95[1]*100).toFixed(1)}%]).`
+    : `Available once at least 30 calls exist (${d.total_audited}/30). Violation Rate = share of FLAGGED or BLOCKED calls.`;
+
+  const t12Val = d.tier12_count ? `${d.tier12_p50_ms} / ${d.tier12_p99_ms} ms` : "None yet";
+  const t12Sub = d.tier12_count
+    ? `Tier 1+2 only (${d.tier12_count} calls, p95: ${d.tier12_p95_ms} ms) — excludes Tier-3 review.`
+    : "No Tier 1+2-only calls recorded yet.";
+
+  const t3Val = d.tier3_count ? `${d.tier3_p50_ms} / ${d.tier3_p99_ms} ms` : "0 escalated";
+  const t3Sub = d.tier3_count
+    ? `With Tier 3 (${d.tier3_count} calls, ${(d.tier3_escalation_rate*100).toFixed(1)}% escalation rate, p95: ${d.tier3_p95_ms} ms).`
+    : "Latency for borderline calls that reached Tier 3 (none escalated so far).";
+
+  const capVal = d.tier12_count ? `${d.estimated_cps_tier12} calls/s` : "N/A";
+  const capSub = d.tier12_count
+    ? `${d.estimated_daily_capacity_tier12.toLocaleString()} calls/day from Tier 1+2 latency only on short calls (single core).`
+    : "Needs at least one Tier 1+2-only call to estimate.";
+
+  const kpis = [
+    ["Total Calls Audited", d.total_audited.toLocaleString(), `Saved to SQLite history (${d.flagged_count} flagged, ${d.blocked_count} blocked).`],
+    ["Violation Rate", rateVal, rateSub],
+    ["Latency: Tier 1+2 only (p50 / p99)", t12Val, t12Sub],
+    ["Latency: with Tier 3 (p50 / p99)", t3Val, t3Sub],
+    ["Estimated capacity (Tier 1+2 only, single core)", capVal, capSub],
+  ];
+  document.getElementById("kpi-grid").innerHTML = kpis.map(([lbl, val, sub]) => `
+    <div class="card">
+      <div class="label">${lbl}</div>
+      <div class="metric">${val}</div>
+      <div class="sub">${sub}</div>
+    </div>
+  `).join("");
+
+  const invRows = Object.entries(d.invariant_breakdown).sort((a,b) => b[1]-a[1]);
+  document.getElementById("inv-breakdown").innerHTML = invRows.length
+    ? invRows.map(([k,v]) => `<tr><td><code>${esc(k)}</code></td><td>${v.toLocaleString()}</td></tr>`).join("")
+    : "<tr><td colspan='2' class='sub'>No violations recorded</td></tr>";
+
+  const tierRows = Object.entries(d.tier_distribution).sort((a,b) => b[1]-a[1]);
+  document.getElementById("tier-breakdown").innerHTML = tierRows
+    .map(([k,v]) => `<tr><td><code>${esc(k)}</code></td><td>${v.toLocaleString()}</td></tr>`).join("");
+}
+
+async function loadPresets() {
+  const res = await fetch("/api/presets");
+  PRESETS = await res.json();
+  const sel = document.getElementById("preset-select");
+  sel.innerHTML = PRESETS.map((p, idx) => `<option value="${idx}">${esc(p.label)}</option>`).join("");
+  loadPreset();
+}
+
+function loadPreset() {
+  const idx = Number(document.getElementById("preset-select").value || 0);
+  const p = PRESETS[idx];
+  if (!p) return;
+  document.getElementById("meta-type").value = p.call.metadata.call_type;
+  document.getElementById("meta-hour").value = p.call.metadata.hour_ist;
+  document.getElementById("meta-dnd").value = String(p.call.metadata.dnd_registered);
+  document.getElementById("turns-input").value = p.call.turns
+    .map(t => `${t.speaker}: ${t.text}`)
+    .join("\n");
+  document.getElementById("inspect-error").classList.add("hidden");
+}
+
+async function auditCustomCall() {
+  const errEl = document.getElementById("inspect-error");
+  errEl.classList.add("hidden");
+
+  const lines = document.getElementById("turns-input").value.split("\n").map(l => l.trim()).filter(Boolean);
+  if (!lines.length) {
+    errEl.textContent = "Please paste a transcript before verifying.";
+    errEl.classList.remove("hidden");
+    return;
+  }
+
+  const prefixRe = /^(agent|customer|system)\s*:\s*(.+)$/i;
+  const prefixedLines = lines.filter(l => prefixRe.test(l));
+  if (prefixedLines.length === 0) {
+    errEl.textContent = "No speaker prefixes found. Paste a transcript with 'agent:' and 'customer:' lines (one turn per line), not a summary.";
+    errEl.classList.remove("hidden");
+    return;
+  }
+
+  const turns = lines.map((line, i) => {
+    const m = line.match(prefixRe);
+    return {
+      turn_index: i,
+      speaker: m ? m[1].toLowerCase() : "agent",
+      text: m ? m[2] : line,
+      timestamp_sec: i * 5.0
+    };
+  });
+
+  const customId = document.getElementById("meta-call-id").value.trim();
+  const callId = customId || makeUniqueCallId();
+
+  const payload = {
+    call_id: callId,
+    metadata: {
+      call_type: document.getElementById("meta-type").value,
+      hour_ist: Number(document.getElementById("meta-hour").value || 14),
+      dnd_registered: document.getElementById("meta-dnd").value === "true",
+      consent_override: false,
+    },
+    turns
+  };
+  document.getElementById("inspect-status").textContent = "Verifying...";
+  const res = await fetch("/api/audit", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify(payload)
+  });
+  const d = await res.json();
+  document.getElementById("inspect-status").textContent = d.deduplicated
+    ? `Replayed cached verdict for ${d.call_id} in ${d.latency_ms} ms`
+    : `Saved as ${d.call_id} in ${d.latency_ms} ms`;
+
+  const out = document.getElementById("inspect-result");
+  out.classList.remove("hidden");
+  out.innerHTML = `
+    <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:12px">
+      <div>
+        <strong>Final Verdict:</strong> <span class="pill ${sevClass(d.verdict)}">${d.verdict} (${d.max_severity})</span>
+        <span class="pill">Risk score before Tier-3 review: ${(d.risk_score * 100).toFixed(1)}%</span>
+        <span class="pill">Tier-3 mode: ${esc(d.tier3_backend)}</span>
+      </div>
+      <div class="sub">Hash: <code>${esc(d.record_hash.slice(0, 16))}...</code></div>
+    </div>
+    <div class="sub" style="margin-bottom:10px">
+      <strong>Tiers executed:</strong> <code>${esc(d.tiers_executed.join(" -> "))}</code> &middot;
+      <strong>FSM Trace:</strong> <code>${esc(d.fsm_trace.join(" -> "))}</code>
+      ${d.tier3_rationale ? `<br/><strong>Tier-3 Rationale (${esc(d.tier3_backend)}):</strong> ${esc(d.tier3_rationale)}` : ""}
+    </div>
+    ${d.turn_audits.map(t => `
+      <div class="turn-box ${t.violations.length ? "bad" : ""}">
+        <div style="display:flex; justify-content:space-between; gap:8px">
+          <strong>Turn ${t.turn_index} [${esc(t.speaker)}] &middot; State: <code>${esc(t.fsm_state)}</code></strong>
+          <span class="sub">Pre-Tier-3 risk ${(t.risk_score*100).toFixed(1)}% ${t.escalated_to_tier3 ? "&middot; Escalated to Tier 3" : ""}</span>
+        </div>
+        <div style="margin-top:4px">${esc(t.normalized_text)}</div>
+        ${t.violations.map(v => `
+          <div style="margin-top:6px">
+            <span class="pill ${sevClass(v.severity)}">${esc(v.invariant_id)}: ${esc(v.name)}</span>
+            <span class="sub" style="margin-left:6px">${esc(v.evidence)}</span>
+          </div>
+        `).join("")}
+      </div>
+    `).join("")}
+  `;
+  LEDGER_OFFSET = 0;
+  await Promise.all([loadTelemetry(), loadLedger()]);
+}
+
+function resetLedgerPage() {
+  LEDGER_OFFSET = 0;
+  loadLedger();
+}
+
+function changeLedgerPage(delta) {
+  const next = LEDGER_OFFSET + delta * LEDGER_LIMIT;
+  if (next < 0 || next >= LEDGER_TOTAL) return;
+  LEDGER_OFFSET = next;
+  loadLedger();
+}
+
+async function loadLedger() {
+  const sev = document.getElementById("ledger-filter").value;
+  const res = await fetch(`/api/ledger?limit=${LEDGER_LIMIT}&offset=${LEDGER_OFFSET}&severity=${encodeURIComponent(sev)}`);
+  const page = await res.json();
+  LEDGER_TOTAL = page.total;
+  const rows = page.items;
+  document.getElementById("ledger-body").innerHTML = rows.length
+    ? rows.map(r => {
+        const invs = [...new Set(r.violations.map(v => v.invariant_id))].join(", ") || "-";
+        return `
+          <tr>
+            <td><code>${esc(r.call_id)}</code></td>
+            <td><span class="pill ${sevClass(r.verdict)}">${esc(r.verdict)}</span></td>
+            <td>${esc(r.max_severity)}</td>
+            <td>${(r.risk_score * 100).toFixed(1)}%</td>
+            <td><code>${esc(r.tier3_backend)}</code></td>
+            <td><code>${esc(invs)}</code></td>
+            <td>${r.latency_ms} ms</td>
+            <td><code>${esc(r.record_hash.slice(0, 14))}...</code></td>
+          </tr>
+        `;
+      }).join("")
+    : "<tr><td colspan='8' class='sub'>No saved calls match this filter.</td></tr>";
+
+  const pageNum = Math.floor(LEDGER_OFFSET / LEDGER_LIMIT) + 1;
+  const totalPages = Math.max(1, Math.ceil(LEDGER_TOTAL / LEDGER_LIMIT));
+  document.getElementById("ledger-page-info").textContent = `Page ${pageNum} of ${totalPages} (${LEDGER_TOTAL} saved calls)`;
+  document.getElementById("btn-prev-page").disabled = LEDGER_OFFSET === 0;
+  document.getElementById("btn-next-page").disabled = LEDGER_OFFSET + LEDGER_LIMIT >= LEDGER_TOTAL;
+}
+
+async function verifyChain() {
+  const res = await fetch("/api/ledger/verify");
+  const d = await res.json();
+  alert(`Hash Chain Valid: ${d.hash_chain_valid}\nTotal Audited: ${d.total_audited}\nHead Hash: ${d.head_hash}`);
+  loadTelemetry();
+}
+
+async function clearHistory() {
+  if (!confirm("Clear all saved audit history from SQLite and reset counters to zero?")) return;
+  await fetch("/api/history", { method: "DELETE" });
+  LEDGER_OFFSET = 0;
+  document.getElementById("inspect-result").classList.add("hidden");
+  await Promise.all([loadTelemetry(), loadLedger()]);
+}
+
+function exportHistory() {
+  window.location.href = "/api/history/export";
+}
+
+async function runBenchmark(numCalls) {
+  const btn = document.getElementById("btn-stress");
+  btn.disabled = true;
+  btn.textContent = `Running ${numCalls.toLocaleString()} synthetic calls...`;
+  switchTab("validation", document.querySelectorAll("nav button")[3]);
+  document.getElementById("bench-output").innerHTML = `<div class="sub">Running ${numCalls.toLocaleString()} synthetic calls (rule checks) in memory...</div>`;
+
+  try {
+    const res = await fetch("/api/benchmark", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({num_calls: numCalls, seed: 42})
+    });
+    const b = await res.json();
+    const t3Lat = b.tier3_p50_ms !== null
+      ? `p50: ${b.tier3_p50_ms}ms &middot; p95: ${b.tier3_p95_ms}ms`
+      : "No calls escalated";
+    document.getElementById("bench-output").innerHTML = `
+      <div class="grid">
+        <div class="card"><div class="label">Rule Pass Rate (synthetic calls)</div><div class="metric" style="color:var(--ok)">${(b.rule_pass_rate*100).toFixed(2)}%</div><div class="sub">${b.rules_passed} / ${b.num_calls} rule checks passed (not ML accuracy)</div></div>
+        <div class="card"><div class="label">Tier-3 Escalation Rate (synthetic calls)</div><div class="metric">${(b.tier3_escalation_rate*100).toFixed(1)}%</div><div class="sub">${b.tier3_escalated_calls} calls escalated (${esc(b.metadata.tier3_mode)})</div></div>
+        <div class="card"><div class="label">Tier 1+2 Latency (synthetic calls)</div><div class="metric">${b.tier12_p50_ms} / ${b.tier12_p99_ms} ms</div><div class="sub">p95: ${b.tier12_p95_ms}ms &middot; With Tier 3: ${t3Lat}</div></div>
+        <div class="card"><div class="label">Estimated capacity (Tier 1+2 only, single core)</div><div class="metric">${(b.estimated_daily_capacity_tier12/1e6).toFixed(1)}M /day</div><div class="sub">${b.tier12_throughput_cps.toLocaleString()} calls/s on short synthetic calls</div></div>
+      </div>
+      <div class="row">
+        <div class="card col">
+          <div class="label">Ledger &amp; Persistence Isolation</div>
+          <p class="sub">Hash Chain Valid: <strong>${b.hash_chain_valid}</strong> &middot; Idempotent Replay: <strong>${b.idempotency_verified}</strong></p>
+          <p class="sub">Not saved to SQLite history database.</p>
+        </div>
+        <div class="card col">
+          <div class="label">Per-Scenario Rule Pass Rate — synthetic calls (rule checks)</div>
+          ${Object.entries(b.per_rule_pass_rate).map(([sc, rate]) => `
+            <div style="margin-top:8px">
+              <div style="display:flex; justify-content:space-between; font-size:12px">
+                <span><code>${esc(sc)}</code></span><span>${(rate*100).toFixed(1)}%</span>
+              </div>
+              <div class="bar-wrap"><div class="bar-fill" style="width:${(rate*100).toFixed(1)}%"></div></div>
+            </div>
+          `).join("")}
+        </div>
+      </div>
+    `;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Run Synthetic Rule Test";
+  }
+}
+
+loadTelemetry();
+loadPresets();
+loadLedger();
+</script>
+</body>
+</html>
