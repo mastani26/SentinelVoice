@@ -4,9 +4,9 @@ Candidate Name: Shaik Dhakshinadi Mastanbi
 
 Institution & Roll Identifier: VIT-AP University | 23BCE9650
 
-GitHub Repository Link: [Your Public GitHub Repository URL]
+GitHub Repository Link: https://github.com/mastani26/SentinelVoice
 
-Target Commit Hash: [Exact 7-to-40 character Git SHA]
+Target Commit Hash: 543b1144398438567a9b7836e44cfd03cfb8841a
 
 ## 1. Problem Definition
 
