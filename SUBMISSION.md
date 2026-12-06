@@ -6,7 +6,7 @@ Institution & Roll Identifier: VIT-AP University | 23BCE9650
 
 GitHub Repository Link: https://github.com/mastani26/SentinelVoice
 
-Target Commit Hash: 543b1144398438567a9b7836e44cfd03cfb8841a
+Target Commit Hash: 7203c860a90b095eae006cf017b90abff0f4074c
 
 ## 1. Problem Definition
 
